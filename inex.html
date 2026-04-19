@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Signal / Noise — Willem Overbosch</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --color-background-primary: #ffffff;
+    --color-background-secondary: #f5f5f3;
+    --color-text-primary: #1a1a18;
+    --color-text-secondary: #5f5e5a;
+    --color-text-tertiary: #888780;
+    --color-border-tertiary: rgba(0,0,0,0.12);
+    --color-border-secondary: rgba(0,0,0,0.22);
+    --border-radius-md: 8px;
+    --border-radius-lg: 12px;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'Courier New', monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background-primary: #1e1e1c;
+      --color-background-secondary: #2a2a28;
+      --color-text-primary: #f0efe8;
+      --color-text-secondary: #b4b2a9;
+      --color-text-tertiary: #888780;
+      --color-border-tertiary: rgba(255,255,255,0.1);
+      --color-border-secondary: rgba(255,255,255,0.18);
+    }
+  }
+  body {
+    font-family: var(--font-sans);
+    background: var(--color-background-secondary);
+    color: var(--color-text-primary);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+  .app { width: 100%; max-width: 680px; }
+  .section-label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: 8px; }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .signal-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--color-border-tertiary); }
+  .signal-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .signal-num { width: 22px; height: 22px; border-radius: 50%; background: #022374; color: #fff; font-size: 11px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+  .signal-text { flex: 1; font-size: 14px; color: var(--color-text-primary); line-height: 1.5; }
+  .signal-done { text-decoration: line-through; color: var(--color-text-tertiary); }
+  .signal-check { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--color-border-secondary); cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; margin-top: 3px; }
+  .signal-check.done { background: #022374; border-color: #022374; }
+  .signal-check.done::after { content:''; width:8px; height:5px; border-left:1.5px solid #fff; border-bottom:1.5px solid #fff; transform:rotate(-45deg) translateY(-1px); display:block; }
+  .inp { width: 100%; font-size: 13px; padding: 7px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-primary); font-family: var(--font-sans); }
+  .inp:focus { outline: none; border-color: #022374; }
+  .inp-orange:focus { border-color: #F68225; }
+  .add-row { display: flex; gap: 8px; margin-top: 10px; }
+  .add-row .inp { flex: 1; }
+  .btn { font-size: 12px; padding: 6px 12px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: transparent; color: var(--color-text-primary); cursor: pointer; white-space: nowrap; font-family: var(--font-sans); }
+  .btn:hover { background: var(--color-background-secondary); }
+  .btn-primary { background: #022374; color: #fff; border-color: #022374; }
+  .btn-primary:hover { background: #0F47B7; border-color: #0F47B7; }
+  .btn-park { background: #F68225; color: #fff; border-color: #F68225; font-size: 13px; padding: 8px 14px; width: 100%; margin-top: 8px; }
+  .btn-park:hover { background: #e07420; }
+  .btn-nb { background: transparent; border: 0.5px solid #022374; color: #022374; font-size: 12px; padding: 6px 12px; width: 100%; margin-top: 8px; font-family: var(--font-sans); border-radius: var(--border-radius-md); cursor: pointer; }
+  .btn-nb:hover { background: #E6F1FB; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; flex-shrink: 0; }
+  .tag-no { background: var(--color-background-secondary); color: var(--color-text-secondary); border: 0.5px solid var(--color-border-tertiary); }
+  .tag-jira { background: #EAF3DE; color: #3B6D11; }
+  .tag-local { background: #FAEEDA; color: #854F0B; }
+  .metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-bottom: 1rem; }
+  .metric { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); padding: 10px 12px; text-align: center; }
+  .metric-val { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+  .metric-lbl { font-size: 11px; color: var(--color-text-tertiary); margin-top: 2px; }
+  .pill { font-size: 11px; padding: 3px 10px; border-radius: 20px; }
+  .pill-ok { background: #EAF3DE; color: #3B6D11; }
+  .pill-warn { background: #FAEEDA; color: #854F0B; }
+  .pill-off { background: var(--color-background-secondary); color: var(--color-text-tertiary); }
+  .streak-row { display: flex; gap: 5px; flex-wrap: wrap; }
+  .day-dot { width: 28px; height: 28px; border-radius: 50%; border: 0.5px solid var(--color-border-tertiary); display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--color-text-tertiary); cursor: pointer; transition: background 0.15s; }
+  .day-dot.signal { background: #022374; color: #fff; border-color: #022374; }
+  .day-dot.partial { background: #0F47B7; color: #fff; border-color: #0F47B7; }
+  .day-dot.today { box-shadow: 0 0 0 2px #F68225; }
+  .tab-row { display: flex; gap: 0; margin-bottom: 12px; border-bottom: 0.5px solid var(--color-border-tertiary); overflow-x: auto; }
+  .tab { font-size: 13px; padding: 8px 14px; cursor: pointer; color: var(--color-text-secondary); border-bottom: 2px solid transparent; margin-bottom: -0.5px; white-space: nowrap; }
+  .tab.active { color: #022374; border-bottom-color: #022374; font-weight: 500; }
+  .hint { font-size: 12px; color: var(--color-text-tertiary); font-style: italic; margin-top: 6px; }
+  .warn-text { font-size: 12px; color: #854F0B; margin-top: 6px; }
+  .jira-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--color-text-tertiary); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #639922; flex-shrink: 0; }
+  .dot.sending { background: #BA7517; animation: pulse 1s infinite; }
+  .dot.err { background: #E24B4A; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.3} }
+  .empty { font-size: 13px; color: var(--color-text-tertiary); padding: 6px 0; }
+  h1 { font-size: 17px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 2px; }
+  .date-str { font-size: 12px; color: var(--color-text-tertiary); }
+  .idea-card { padding: 10px 0; border-bottom: 0.5px solid var(--color-border-tertiary); }
+  .idea-card:last-child { border-bottom: none; padding-bottom: 0; }
+  .idea-card-top { display: flex; align-items: flex-start; gap: 8px; }
+  .idea-card-text { flex: 1; font-size: 13px; color: var(--color-text-primary); line-height: 1.5; }
+  .idea-link { font-size: 11px; color: #0F47B7; display: block; word-break: break-all; margin-top: 3px; }
+  .nb-box { background: #E6F1FB; border-radius: var(--border-radius-md); padding: 10px 12px; margin-top: 8px; }
+  .nb-box-title { font-size: 11px; font-weight: 500; color: #0C447C; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .nb-prompt { font-size: 12px; color: #185FA5; line-height: 1.6; white-space: pre-wrap; font-family: var(--font-mono); }
+  .copy-btn { font-size: 11px; padding: 4px 10px; border-radius: var(--border-radius-md); border: 0.5px solid #185FA5; background: transparent; color: #185FA5; cursor: pointer; margin-top: 6px; font-family: var(--font-sans); }
+  .copy-btn:hover { background: #B5D4F4; }
+  .divider { height: 0.5px; background: var(--color-border-tertiary); margin: 10px 0; }
+  .header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .noise-item { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 0.5px solid var(--color-border-tertiary); font-size: 13px; color: var(--color-text-secondary); }
+  .noise-item:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header-row">
+    <div>
+      <h1>Signal / noise</h1>
+      <span class="date-str" id="today-date"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="pill" id="day-pill">–</span>
+      <button class="btn" onclick="exportData()" title="Export backup" style="font-size:15px;padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">↓</button>
+      <label title="Import backup" class="btn" style="font-size:15px;padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;">↑<input type="file" accept=".json" onchange="importData(event)" style="display:none;" /></label>
+    </div>
+  </div>
+  <div id="backup-msg" style="display:none;font-size:12px;padding:6px 10px;border-radius:var(--border-radius-md);margin-bottom:10px;"></div>
+
+  <div class="metrics">
+    <div class="metric"><div class="metric-val" id="m-streak">0</div><div class="metric-lbl">Day streak</div></div>
+    <div class="metric"><div class="metric-val" id="m-done">0/0</div><div class="metric-lbl">Done today</div></div>
+    <div class="metric"><div class="metric-val" id="m-parked">0</div><div class="metric-lbl">Ideas parked</div></div>
+  </div>
+
+  <div class="tab-row">
+    <div class="tab active" onclick="tab('signals')">Signals</div>
+    <div class="tab" onclick="tab('noise')">Noise log</div>
+    <div class="tab" onclick="tab('streak')">Streak</div>
+    <div class="tab" onclick="tab('ideas')">Idea parking lot</div>
+    <div class="tab" onclick="tab('run')">Run prep</div>
+  </div>
+
+  <!-- SIGNALS -->
+  <div id="tab-signals">
+    <div class="section-label">Today's 3 priorities</div>
+    <div class="card" id="signals-list"></div>
+    <div class="add-row">
+      <input type="text" class="inp" id="signal-input" placeholder="Add a signal..." maxlength="120" onkeydown="if(event.key==='Enter')addSignal()" />
+      <button class="btn btn-primary" onclick="addSignal()">Add</button>
+    </div>
+    <p class="warn-text" id="signal-warn" style="display:none;">More than 3 signals is noise. What are the real 3?</p>
+  </div>
+
+  <!-- NOISE -->
+  <div id="tab-noise" style="display:none;">
+    <div class="section-label">Things I said no to today</div>
+    <div class="card" id="noise-list"></div>
+    <div class="add-row">
+      <input type="text" class="inp" id="noise-input" placeholder="What noise did you decline?" maxlength="120" onkeydown="if(event.key==='Enter')addNoise()" />
+      <button class="btn" onclick="addNoise()">Log it</button>
+    </div>
+    <p class="hint">Saying no is a win. Make it visible.</p>
+  </div>
+
+  <!-- STREAK -->
+  <div id="tab-streak" style="display:none;">
+    <div class="section-label">8-week calendar — click to mark a day</div>
+    <div class="card">
+      <div class="streak-row" id="streak-dots"></div>
+      <p class="hint" style="margin-top:10px;">Dark blue = full signal day &nbsp;·&nbsp; Mid blue = partial &nbsp;·&nbsp; Orange ring = today</p>
+    </div>
+  </div>
+
+  <!-- IDEAS -->
+  <div id="tab-ideas" style="display:none;">
+    <div class="section-label">Idea parking lot → SAF in Atlassian</div>
+    <div class="card" id="ideas-list"></div>
+    <input type="text" class="inp inp-orange" id="idea-input" placeholder="Capture the idea — don't act on it now..." maxlength="200" style="margin-top:10px;" onkeydown="if(event.key==='Enter')focusLink()" />
+    <input type="text" class="inp inp-orange" id="idea-link" placeholder="Resource / link (optional) — paste URL or describe source" maxlength="300" style="margin-top:6px;" onkeydown="if(event.key==='Enter')parkIdea()" />
+    <button class="btn btn-park" onclick="parkIdea()">Park idea → Atlassian (SAF) ↗</button>
+    <div class="jira-row">
+      <span class="dot" id="jira-dot"></span>
+      <span id="jira-status">Connected to Willem - Strategy &amp; Focus (SAF)</span>
+    </div>
+  </div>
+
+  <!-- RUN PREP -->
+  <div id="tab-run" style="display:none;">
+    <div class="section-label">NotebookLM run prep</div>
+    <div class="card">
+      <p style="font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;">Turn your parked ideas and resources into a NotebookLM podcast episode for your next long run.</p>
+      <div class="section-label" style="margin-bottom:6px;">Select ideas to include</div>
+      <div id="run-idea-list"></div>
+      <div class="divider"></div>
+      <div class="section-label" style="margin-bottom:4px;">Run duration</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <button class="btn" id="dur-60" onclick="setDur(60)">1 hr</button>
+        <button class="btn" id="dur-90" onclick="setDur(90)">90 min</button>
+        <button class="btn btn-primary" id="dur-120" onclick="setDur(120)">2 hrs</button>
+        <button class="btn" id="dur-180" onclick="setDur(180)">3 hrs</button>
+      </div>
+      <button class="btn btn-nb" onclick="generatePrompt()">Generate NotebookLM prompt ↗</button>
+    </div>
+    <div id="nb-output" style="display:none;">
+      <div class="nb-box">
+        <div class="nb-box-title">Paste this into NotebookLM → new notebook → chat</div>
+        <div class="nb-prompt" id="nb-prompt-text"></div>
+        <button class="copy-btn" onclick="copyPrompt()">Copy prompt</button>
+      </div>
+      <p class="hint" style="margin-top:8px;">Then click "Audio Overview" in NotebookLM to generate your podcast episode.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const CLOUD_ID = 'dcf40034-4845-4ffb-a4ef-7b08bb2a52e0';
+const PROJECT_KEY = 'SAF';
+const DAYS = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+let runDur = 120;
+let selectedRunIdeas = new Set();
+
+let state = (() => {
+  try { const s = localStorage.getItem('stn_v3'); if(s) return JSON.parse(s); } catch(e){}
+  return { signals:[], noise:[], ideas:[], streak:{}, parkedCount:0 };
+})();
+
+function save() { try { localStorage.setItem('stn_v3', JSON.stringify(state)); } catch(e){} render(); }
+const todayKey = () => new Date().toISOString().slice(0,10);
+
+function tab(name) {
+  ['signals','noise','streak','ideas','run'].forEach(id => {
+    document.getElementById('tab-'+id).style.display = id===name ? '' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach((el,i) => {
+    el.classList.toggle('active', ['signals','noise','streak','ideas','run'][i]===name);
+  });
+}
+
+function focusLink() { document.getElementById('idea-link').focus(); }
+
+function addSignal() {
+  const inp = document.getElementById('signal-input');
+  const val = inp.value.trim(); if(!val) return;
+  state.signals.push({ text:val, done:false, date:todayKey(), id:Date.now() });
+  inp.value = ''; save();
+}
+
+function toggleSignal(id) {
+  const s = state.signals.find(x=>x.id===id);
+  if(s) { s.done=!s.done; save(); }
+}
+
+function addNoise() {
+  const inp = document.getElementById('noise-input');
+  const val = inp.value.trim(); if(!val) return;
+  state.noise.unshift({ text:val, date:todayKey(), id:Date.now() });
+  inp.value = ''; save();
+}
+
+async function parkIdea() {
+  const inp = document.getElementById('idea-input');
+  const lnk = document.getElementById('idea-link');
+  const val = inp.value.trim(); if(!val) return;
+  const link = lnk.value.trim();
+  const dot = document.getElementById('jira-dot');
+  const status = document.getElementById('jira-status');
+  dot.className = 'dot sending';
+  status.textContent = 'Sending to Atlassian SAF...';
+  inp.value = ''; lnk.value = '';
+
+  const dateStr = new Date().toLocaleDateString('en-AU',{day:'numeric',month:'long',year:'numeric'});
+  const descBody = `Parked from Signal/Noise dashboard on ${dateStr}.\n\nReview in weekly idea session — do not act immediately.\n\n${link ? 'Resource: ' + link : ''}`;
+  const commentBody = link ? `Resource/Link:\n${link}\n\nAdded via Signal/Noise dashboard — for NotebookLM run prep` : null;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:`You are a Jira integration assistant. Create a Jira issue using the createJiraIssue MCP tool: projectKey "SAF", issueTypeName "Idea", cloudId "${CLOUD_ID}". Summary = the idea text. Description = "${descBody.replace(/"/g,"'")}". ${commentBody ? `Then add a comment using addCommentToJiraIssue with the resource link: "${commentBody.replace(/"/g,"'")}"` : ''} Respond ONLY with valid JSON: {"success":true,"key":"SAF-XX"} or {"success":false,"error":"reason"}. No other text.`,
+        messages:[{role:'user', content:`Create Jira Idea: "${val}"`}],
+        mcp_servers:[{type:'url', url:'https://mcp.atlassian.com/v1/mcp', name:'atlassian-mcp'}]
+      })
+    });
+    const data = await resp.json();
+    let result = null;
+    for(const b of (data.content||[])) {
+      if(b.type==='text') { try { result=JSON.parse(b.text.trim()); break; } catch(e){} }
+    }
+    if(result && result.success) {
+      state.ideas.unshift({ text:val, link:link||null, date:todayKey(), id:Date.now(), jiraKey:result.key });
+      state.parkedCount = (state.parkedCount||0)+1;
+      dot.className = 'dot';
+      status.textContent = 'Parked → '+(result.key||'SAF')+' in Atlassian';
+      save();
+    } else { throw new Error(result?.error||'No response'); }
+  } catch(err) {
+    dot.className = 'dot err';
+    status.textContent = 'Atlassian unreachable — saved locally';
+    state.ideas.unshift({ text:val, link:link||null, date:todayKey(), id:Date.now(), jiraKey:null });
+    state.parkedCount = (state.parkedCount||0)+1;
+    save();
+  }
+}
+
+function toggleRunIdea(id) {
+  if(selectedRunIdeas.has(id)) selectedRunIdeas.delete(id);
+  else selectedRunIdeas.add(id);
+  renderRunIdeas();
+}
+
+function setDur(d) {
+  runDur = d;
+  [60,90,120,180].forEach(v => {
+    const el = document.getElementById('dur-'+v);
+    if(el) el.className = v===d ? 'btn btn-primary' : 'btn';
+  });
+}
+
+function generatePrompt() {
+  const selected = (state.ideas||[]).filter(i=>selectedRunIdeas.has(i.id));
+  if(selected.length===0) { alert('Select at least one idea to include.'); return; }
+  const ideaLines = selected.map((i,n) => {
+    let line = `${n+1}. ${i.text}`;
+    if(i.link) line += `\n   Resource: ${i.link}`;
+    return line;
+  }).join('\n\n');
+  const durText = runDur===60?'1 hour':runDur===90?'90 minutes':runDur===120?'2 hours':'3 hours';
+  const prompt = `I'm going on a ${durText} training run and want to use this time to process and think deeply about the following ideas. Please create an Audio Overview podcast episode that:\n\n- Explores each idea conversationally and practically\n- Connects them to sustainable business strategy and SDG alignment where relevant\n- Asks me provocative questions to reflect on during the run\n- Ends with 3 concrete actions I could take this week\n\nIdeas to cover:\n\n${ideaLines}\n\nMake it energising and direct — I'm a founder, not an academic.`;
+  document.getElementById('nb-prompt-text').textContent = prompt;
+  document.getElementById('nb-output').style.display = '';
+}
+
+function copyPrompt() {
+  const text = document.getElementById('nb-prompt-text').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = 'Copy prompt'; }, 2000);
+  });
+}
+
+function toggleStreak(key) {
+  const cur = state.streak[key]||'';
+  state.streak[key] = cur===''?'signal':cur==='signal'?'partial':'';
+  save();
+}
+
+function renderRunIdeas() {
+  const list = document.getElementById('run-idea-list');
+  const ideas = (state.ideas||[]).slice(0,12);
+  if(ideas.length===0) {
+    list.innerHTML='<p class="empty" style="margin-bottom:10px;">Park some ideas first — they\'ll appear here for run prep.</p>';
+    return;
+  }
+  list.innerHTML = ideas.map(i=>`
+    <div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:0.5px solid var(--color-border-tertiary);cursor:pointer;" onclick="toggleRunIdea(${i.id})">
+      <div style="width:16px;height:16px;border-radius:3px;border:1.5px solid ${selectedRunIdeas.has(i.id)?'#022374':'var(--color-border-secondary)'};background:${selectedRunIdeas.has(i.id)?'#022374':'transparent'};flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;">
+        ${selectedRunIdeas.has(i.id)?'<span style="color:#fff;font-size:10px;line-height:1;">&#10003;</span>':''}
+      </div>
+      <div>
+        <div style="font-size:13px;color:var(--color-text-primary);">${i.text}</div>
+        ${i.link?`<div style="font-size:11px;color:#0F47B7;margin-top:2px;word-break:break-all;">${i.link}</div>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function showMsg(text, ok) {
+  const el = document.getElementById('backup-msg');
+  el.textContent = text;
+  el.style.display = '';
+  el.style.background = ok ? '#EAF3DE' : '#FAEEDA';
+  el.style.color = ok ? '#3B6D11' : '#854F0B';
+  setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+
+function exportData() {
+  try {
+    const dateStr = new Date().toISOString().slice(0,10);
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `signal-noise-backup-${dateStr}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showMsg('Backup downloaded — save it to Files or iCloud.', true);
+  } catch(e) {
+    showMsg('Export failed: ' + e.message, false);
+  }
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!parsed.signals || !parsed.ideas) throw new Error('Invalid backup file.');
+      state = parsed;
+      save();
+      showMsg('Data restored from backup ✓', true);
+    } catch(err) {
+      showMsg('Import failed — file may be corrupt: ' + err.message, false);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function render() {
+  const today = todayKey();
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+  const todaySigs = (state.signals||[]).filter(s=>s.date===today);
+  const done = todaySigs.filter(s=>s.done).length;
+  const total = todaySigs.length;
+  document.getElementById('m-done').textContent = done+'/'+total;
+  document.getElementById('m-parked').textContent = state.parkedCount||0;
+
+  const pill = document.getElementById('day-pill');
+  if(total===0){ pill.className='pill pill-off'; pill.textContent='No signals yet'; }
+  else if(done===total && total>0){ pill.className='pill pill-ok'; pill.textContent='All done'; }
+  else { pill.className='pill pill-warn'; pill.textContent=done+' of '+total+' done'; }
+
+  const sl = document.getElementById('signals-list');
+  sl.innerHTML = todaySigs.length===0
+    ? '<p class="empty">What are your 3 most important priorities today?</p>'
+    : todaySigs.map((s,i)=>`
+        <div class="signal-item">
+          <div class="signal-num">${i+1}</div>
+          <div class="signal-text ${s.done?'signal-done':''}">${s.text}</div>
+          <div class="signal-check ${s.done?'done':''}" onclick="toggleSignal(${s.id})"></div>
+        </div>`).join('');
+  document.getElementById('signal-warn').style.display = todaySigs.length>3?'':'none';
+
+  const nl = document.getElementById('noise-list');
+  const todayNoise = (state.noise||[]).filter(n=>n.date===today);
+  nl.innerHTML = todayNoise.length===0
+    ? '<p class="empty">Nothing yet. What did you say no to today?</p>'
+    : todayNoise.map(n=>`<div class="noise-item"><span class="tag tag-no">NO</span>${n.text}</div>`).join('');
+
+  const il = document.getElementById('ideas-list');
+  const ideas = (state.ideas||[]).slice(0,6);
+  il.innerHTML = ideas.length===0
+    ? '<p class="empty">No ideas parked yet. Ideas go here — not into your signal list.</p>'
+    : ideas.map(i=>`
+        <div class="idea-card">
+          <div class="idea-card-top">
+            <span class="tag ${i.jiraKey?'tag-jira':'tag-local'}">${i.jiraKey||'local'}</span>
+            <div class="idea-card-text">${i.text}</div>
+          </div>
+          ${i.link?`<div><a class="idea-link" href="${i.link}" target="_blank">${i.link}</a></div>`:''}
+        </div>`).join('');
+
+  const dots = document.getElementById('streak-dots');
+  const items = [];
+  for(let i=55;i>=0;i--) {
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const k=d.toISOString().slice(0,10);
+    items.push({key:k, label:DAYS[d.getDay()], isToday:k===today});
+  }
+  dots.innerHTML = items.map(d=>`
+    <div class="day-dot ${state.streak[d.key]||''} ${d.isToday?'today':''}" title="${d.key}" onclick="toggleStreak('${d.key}')">${d.label[0]}</div>`).join('');
+
+  let streak=0;
+  for(let i=0;i<56;i++) {
+    const d=new Date(); d.setDate(d.getDate()-i);
+    if(state.streak[d.toISOString().slice(0,10)]==='signal') streak++; else break;
+  }
+  document.getElementById('m-streak').textContent=streak;
+  renderRunIdeas();
+}
+
+render();
+</script>
+</body>
+</html>
